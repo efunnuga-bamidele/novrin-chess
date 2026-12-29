@@ -64,7 +64,7 @@ They are measured by matches of each level against the next (`ChessLab match`), 
 ### Hint, warning
 
 - **Hint**: a second of thinking at full strength, shown as an arrow and in words. Counted in the game.
-- **Warning** (off, can be switched on): before a move of a person is played, a short search compares it with the best. When it lowers the chance to win as much as a *mistake* in the review, and the game was not
+- **Warning** (off, can be switched on): before a move of a person is played, a short search compares it with the best. When it lowers the chance to win by 15 points or more, as a knight for a pawn does, and the game was not
   already decided, the app asks "Look again?" and says what the other side could do, when that can be shown. The person decides. Nothing is asked when only one move is possible.
 
 ## Review
@@ -143,7 +143,24 @@ PGN and FEN come in through the Open window, by dropping, or by pasting. The app
 
 ## Parts
 
-`ChessCore` (rules, FEN, PGN, engine, review, puzzles, lessons, files, sounds; no window), `NovrinChess` (the app), `ChessLab` (matches and puzzle making, not in the app), tests.
+`ChessCore` (rules, FEN, PGN, engine, review, puzzles, lessons, files, sounds; no window), `NovrinChess` (the app), `ChessLab` (matches and puzzle making, not in the app), `PlainChess` (the rules once more, plain and slow, only for tests and puzzle making), tests.
+
+## Measured
+
+On an M1 Max. Matches of 100 games from short openings, each played with both colours; a draw counts half.
+
+| Match | Points of the higher level |
+|---|---|
+| 1 against moves by chance | 100 % |
+| 2 against 1 | 87 % |
+| 3 against 2 | 84 % |
+| 4 against 3 | 80 % |
+| 5 against 4 | 94 % |
+| 6 against 5 | 85 % |
+| 7 against 6 | 100 % |
+| 8 (with 400,000 positions a move, less than in the app) against 7, 24 games | 100 % |
+
+The engine looks at 2 to 2.7 million positions a second. While the user thinks, the app needs under 0.01 % of one processor core, and 0.2 % with a running clock. A move on the board takes about 10 ms.
 
 ## Later
 

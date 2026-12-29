@@ -89,7 +89,7 @@ enum Maker {
     /// From everything found to the list in the app.
     static func choose(_ path: String, _ target: String) {
         var seen: Set<UInt64> = [], patterns: [String: Int] = [:], out: [(Double, Found)] = []
-        let want: [Puzzle.Goal: Int] = [.mate1: 40, .mate2: 65, .mate3: 40, .win: 60]
+        let want: [Puzzle.Goal: Int] = [.mate1: 40, .mate2: 80, .mate3: 55, .win: 60]
         let all = try! String(contentsOfFile: path, encoding: .utf8).split(separator: "\n").map { l in
             let p = l.split(separator: "|")
             return Found(goal: .init(rawValue: String(p[0]))!, start: try! Position(fen: String(p[1])), moves: p[2].split(separator: " ").map { Move($0)! })
