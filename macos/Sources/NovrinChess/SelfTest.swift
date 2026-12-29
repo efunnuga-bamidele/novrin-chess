@@ -295,11 +295,13 @@ import OSLog
         m.begin()
         w.setContentSize(NSSize(width: 2200, height: 1300))
         await rest(0.5)
-        func time(_ work: () -> Void) -> Double { let t = CACurrentMediaTime(); work(); w.contentView?.layoutSubtreeIfNeeded(); CATransaction.flush(); return (CACurrentMediaTime() - t) * 1_000 }
-        var steps: [Double] = []
-        for t in "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Na5 Bc2 c5 d4 Qc7".split(separator: " ") { m.type(String(t)); steps.append(time { _ = m.enter() }); await rest(0.01) }
+        // How much this thread really worked, beside the time that went by: other programs may keep the Mac busy
+        var worked = 0.0
+        func time(_ work: () -> Void) -> Double { let c = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID); defer { worked = Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - c) / 1e6 }; let t = CACurrentMediaTime(); work(); w.contentView?.layoutSubtreeIfNeeded(); CATransaction.flush(); return (CACurrentMediaTime() - t) * 1_000 }
+        var steps: [Double] = [], own: [Double] = []
+        for t in "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Na5 Bc2 c5 d4 Qc7".split(separator: " ") { m.type(String(t)); steps.append(time { _ = m.enter() }); own.append(worked); await rest(0.01) }
         steps.sort()
-        print("     a move takes \(String(format: "%.1f ms, the slowest %.1f ms", steps[steps.count / 2], steps.last!))")
+        print("     a move takes \(String(format: "%.1f ms, the slowest %.1f ms", steps[steps.count / 2], steps.last!))\(String(format: "; computing %.1f ms", own.sorted()[own.count / 2]))")
         say("a move is quick", steps.count == 22 && m.game!.steps.count == 22 && steps[steps.count / 2] < 16)
         let fresh = time { m.settings.table = .slate; m.settings.style = .classic }
         print("     board and pieces drawn anew: \(String(format: "%.0f ms", fresh))")
