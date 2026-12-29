@@ -442,7 +442,11 @@ import Observation
     }
     /// Another game with the same players.
     func again() {
-        if let g = game, let s = g.personSide, case .level(let n) = g[s.other] { settings.isAlone = true; settings.level = n; if settings.side != .any { settings.side = s.other == .white ? .white : .black } }
+        if let g = game {
+            settings.isAlone = g.personSide != nil
+            settings.clock = g.clock
+            if let s = g.personSide, case .level(let n) = g[s.other] { settings.level = n; if settings.side != .any { settings.side = s.other == .white ? .white : .black } }
+        }
         start = nil
         begin()
     }
@@ -463,7 +467,7 @@ import Observation
         notice = nil
         if page != .games { review?.close(); review = nil }
         if page != .play { typed = ""; picked = nil; hint = nil; promotion = nil }
-        if page != .lessons { lessons.leave() }
+        if page != .lessons { lessons.leave() } else { lessons.comeBack() }
         if page != .puzzles { puzzles.leave() }
         settled()
     }

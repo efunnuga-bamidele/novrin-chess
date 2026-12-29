@@ -211,17 +211,12 @@ import Testing
         }
         #expect(Set(Lesson.all.map(\.id)).count == Lesson.all.count)
     }
-    /// Looks through all places of the piece, with what is left.
     private func solve(_ s: Lesson.Step, _ stars: [Square]) -> Bool {
-        struct State: Hashable { var at: Square, left: Set<Square> }
-        let foes = Set(s.pieces.filter { $0.value.side == .black }.keys), first = State(at: s.from!, left: stars.isEmpty ? foes : Set(stars))
-        var seen: Set<State> = [first], open = [first]
-        while let o = open.popLast() {
-            if o.left.isEmpty { return true }
-            var pieces = s.pieces.filter { $0.key != s.from && (!stars.isEmpty || $0.value.side == .white || o.left.contains($0.key)) }
-            pieces[o.at] = s.pieces[s.from!]
-            for w in Lesson.ways(o.at, pieces) { let n = State(at: w, left: o.left.subtracting([w])); if seen.insert(n).inserted { open.append(n) } }
-        }
-        return false
+        Lesson.canReach(s.from!, s.pieces, stars.isEmpty ? Set(s.pieces.filter { $0.value.side == .black }.keys) : Set(stars), takes: stars.isEmpty)
+    }
+    /// Where one move is asked for that puts a piece between, no other one does.
+    @Test func onlyOnePieceCanGoBetween() throws {
+        let s = try #require(Lesson.all.first { $0.id == "check" }?.steps[2])
+        #expect(s.goal == .moves(s.position!.legalMoves))
     }
 }

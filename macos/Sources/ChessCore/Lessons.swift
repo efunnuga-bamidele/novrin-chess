@@ -23,6 +23,24 @@ public struct Lesson: Sendable, Identifiable {
     public let id: String, title: String, about: String, piece: Kind, steps: [Step]
 
     /// Where one piece can go when it is alone on the move.
+    /// Whether one piece alone can still reach all `left`: stars, or with `takes` pieces to take. Looks through all its places.
+    static func canReach(_ from: Square, _ pieces: [Square: Piece], _ left: Set<Square>, takes: Bool) -> Bool {
+        struct State: Hashable { var at: Square, left: Set<Square> }
+        let first = State(at: from, left: left)
+        var seen: Set<State> = [first], open = [first]
+        while let o = open.popLast() {
+            if o.left.isEmpty { return true }
+            var now = pieces.filter { $0.key != from && (!takes || $0.value.side == .white || o.left.contains($0.key)) }
+            now[o.at] = pieces[from]
+            for w in ways(o.at, now) { let n = State(at: w, left: o.left.subtracting([w])); if seen.insert(n).inserted { open.append(n) } }
+        }
+        return false
+    }
+    /// Only a pawn can miss its chance: it never goes back.
+    public static func isStuck(_ from: Square, _ pieces: [Square: Piece], stars: Set<Square>) -> Bool {
+        guard pieces[from]?.kind == .pawn else { return false }
+        return !canReach(from, pieces, stars.isEmpty ? Set(pieces.filter { $0.value.side == .black }.keys) : stars, takes: stars.isEmpty)
+    }
     public static func ways(_ from: Square, _ pieces: [Square: Piece]) -> [Square] {
         guard let p = pieces[from] else { return [] }
         let a = Attacks.shared
@@ -79,7 +97,7 @@ public struct Lesson: Sendable, Identifiable {
         ]),
         Lesson(id: "king", title: "The King", about: "One step at a time", piece: .king, steps: [
             alone("The king goes one square in any direction. Bring him to the star.", "Ke1", "e4 f5"),
-            alone("When the king is lost, the game is lost, so he never goes to a square that is attacked. Take the two pawns.", "Kd3 pe4 pe5"),
+            alone("When the king is lost, the game is lost, so he never goes to a square that is attacked. Take the two pawns.", "Ke2 pe4 pe5"),
         ]),
         Lesson(id: "knight", title: "The Knight", about: "The only one that jumps", piece: .knight, steps: [
             alone("The knight goes two squares straight and one to the side, like the letter L. Reach the stars.", "Nb1", "c3 e4"),
@@ -95,7 +113,7 @@ public struct Lesson: Sendable, Identifiable {
         Lesson(id: "check", title: "Check and Mate", about: "How a game is won", piece: .king, steps: [
             play("When a king is attacked, it is check. Give check with the rook.", "4k3/8/8/8/8/8/8/R3K3 w - - 0 1", line("a1a8"), done: "Check. Black must do something about it now."),
             play("You are in check. There are three ways out: take the piece, put something between, or move the king. Take the rook.", "4k3/8/8/8/8/2B5/8/K3r3 w - - 0 1", line("c3e1")),
-            play("Here nothing can take the rook. Put your bishop between.", "k7/8/8/8/8/8/3B1PPP/r5K1 w - - 0 1", .moves([Move("d2e1")!]), done: "The bishop now shields the king."),
+            play("Here nothing can take the rook. Put your bishop between.", "k7/8/8/8/1B6/8/5PPP/r5K1 w - - 0 1", .moves([Move("b4e1")!]), done: "The bishop now shields the king."),
             play("When there is no way out, it is mate, and the game is won. Mate with the queen.", "6k1/5ppp/8/8/8/8/5PPP/3Q2K1 w - - 0 1", .mate, done: "Mate! The king cannot leave the last row."),
             play("When a side has no legal move but is not in check, it is stalemate: a draw. The queen should mate here, not take the last squares away.", "k7/8/1K6/8/8/8/8/2Q5 w - - 0 1", .mate, done: "Mate. A queen on c7 would have been stalemate."),
         ]),

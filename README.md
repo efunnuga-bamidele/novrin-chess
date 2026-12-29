@@ -10,7 +10,7 @@ Chess for the Mac: against the computer, or two of you at one Mac.
 - **Clocks** for quick and slow games, or none.
 - **Your own positions**, set up by hand or pasted as FEN. Games go in and out as PGN.
 - **Three kinds of pieces and three boards**, light and dark, all drawn for this app.
-- **For everybody:** drag, click or type your moves. VoiceOver reads every square.
+- **For everybody:** drag or click your moves, or type them in games and puzzles. VoiceOver reads every square.
 
 No advertising, no purchases, no account. The chess engine is our own and runs on your Mac.
 

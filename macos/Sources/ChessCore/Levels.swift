@@ -44,9 +44,9 @@ public struct Level: Sendable, Equatable {
 /// How a weak level looks at a position: not far, and not at everything.
 private struct View {
     let level: Level, seed: UInt64, last: Move?, stop: Stop
-    private var nodes = 0
-    /// Far more than a usual position needs. With many queens on the board it would take minutes otherwise.
-    private static let most = 400_000
+    private var nodes = 0, end = 0
+    /// Far more than a usual position needs. With many queens on the board it would take minutes otherwise. Every first move gets the same part.
+    private static let most = 1_500_000
 
     init(level: Level, seed: UInt64, last: Move?, stop: Stop) { self.level = level; self.seed = seed; self.last = last; self.stop = stop }
 
@@ -78,6 +78,7 @@ private struct View {
             if !p.isCheck, isMissed(p, m, before: last, level.ownBlind) { continue }
             let next = p.playing(m)
             var v: Int
+            end = nodes + Self.most / all.count
             if next.hasTooFewPieces || (next.quiet > 3 && g.positions.suffix(next.quiet + 1).contains { $0.isSame(as: next) }) { v = 0 }
             else { v = -look(next, level.depth - 1, -100_000, 100_000, 1, m) }
             // A value from a look that was broken off says nothing
@@ -89,7 +90,8 @@ private struct View {
     }
     private mutating func look(_ p: Position, _ depth: Int, _ low: Int, _ high: Int, _ ply: Int, _ before: Move) -> Int {
         nodes += 1
-        if nodes > Self.most || nodes & 1_023 == 0 && stop.isSet { nodes = max(nodes, Self.most); return withUnsafePointer(to: p, Evaluation.value) }
+        if nodes & 1_023 == 0, stop.isSet { end = 0 }
+        if nodes > end { return withUnsafePointer(to: p, Evaluation.value) }
         let isCheck = p.isCheck
         var low = low, best = -100_000, isAny = false
         let isEnd = depth <= 0

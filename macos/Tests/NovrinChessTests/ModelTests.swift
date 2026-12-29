@@ -169,6 +169,37 @@ import Testing
         await m.write(ids + ["missing"], to: url)
         #expect(PGN.read(try Data(contentsOf: url)).games.count == 2 && m.troubles.count == 1 && m.notice?.text.hasPrefix("2 games") == true)
     }
+    @Test func playAgainKeepsPlayersAndClock() {
+        let m = model(clock: ClockRule(5, 3))
+        play(m, "f3 e5 g4 Qh4#")
+        m.settings.isAlone = true
+        m.settings.clock = nil
+        m.again()
+        #expect(m.game?.personSide == nil && m.game?.clock == ClockRule(5, 3) && m.game?.steps.isEmpty == true)
+    }
+    @Test func lessonsTellADeadEndAndKeepAStep() async throws {
+        let m = model(), l = m.lessons!
+        m.page = .lessons
+        l.open(try #require(Lesson.all.first { $0.id == "pawn" }), at: 1)
+        l.press(Squares.named("d2")!); l.press(Squares.named("d3")!)
+        #expect(l.stuck && l.word != nil && !l.isDone)
+        l.again()
+        for (a, b) in [("d2", "e3"), ("e3", "d4"), ("d4", "c5")] { l.press(Squares.named(a)!); l.press(Squares.named(b)!) }
+        #expect(l.isDone)
+        l.open(try #require(Lesson.all.first { $0.id == "king" }), at: 1)
+        for (a, b) in [("e2", "e3"), ("e3", "e4"), ("e4", "e5")] { l.press(Squares.named(a)!); l.press(Squares.named(b)!) }
+        #expect(l.isDone)
+        // An ending goes on after a look at another page
+        let (lesson, n) = try #require(Lesson.all.lazy.compactMap { l in l.steps.firstIndex { $0.goal == .win }.map { (l, $0) } }.first)
+        l.open(lesson, at: n)
+        let own = try #require(l.position?.legalMoves.first { l.position?.after($0)?.hasLegalMove == true })
+        l.press(own.from); l.press(own.to)
+        let after = try #require(l.position)
+        m.page = .settings
+        m.page = .lessons
+        await wait { l.position != after }
+        #expect(l.position?.turn == .white && l.position?.number == after.number + 1)
+    }
     @Test func deletingTheGameOnTheBoardLeavesNoGhost() async throws {
         let m = model(1)
         play(m, "e4")

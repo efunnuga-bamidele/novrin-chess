@@ -347,7 +347,14 @@ import Observation
     var nextLesson: Lesson? { now.flatMap { n in Lesson.all.firstIndex { $0.id == n.id } }.flatMap { Lesson.all.indices.contains($0 + 1) ? Lesson.all[$0 + 1] : nil } }
     func open(_ l: Lesson, at n: Int = 0) { now = l; go(to: n) }
     func close() { stop(); now = nil }
-    func leave() { stop(); picked = nil; promotion = nil; refresh() }
+    /// Another page is opened. The step stays as it is; an answer that was looked for is looked for again afterwards.
+    func leave() {
+        if isAnswering, one?.goal == .win { app.thinker.cancel() }
+        picked = nil
+        promotion = nil
+        refresh()
+    }
+    func comeBack() { if isAnswering, one?.goal == .win, let p = position, p.turn == .black { think(p) } }
     private func stop() { if isAnswering { app.thinker.cancel(); isAnswering = false; again() } }
     func go(to n: Int) {
         guard let l = now, l.steps.indices.contains(n) else { return }
@@ -428,7 +435,7 @@ import Observation
             stars.remove(m.to)
             app.sound(takes ? .take : .move)
             let isAll = s.goal == .takeAll ? !pieces.contains { $1.side == .black } : stars.isEmpty
-            if isAll { finish() } else { refresh(isDropped: isDropped) }
+            if isAll { finish() } else if Lesson.isStuck(m.to, pieces, stars: stars) { over("The pawn cannot go back, so it cannot do it any more. Try again.") } else { refresh(isDropped: isDropped) }
             return
         }
         guard let q = p.after(m) else { return }
@@ -452,13 +459,17 @@ import Observation
             refresh(isDropped: isDropped)
             if q.isStalemate || q.hasTooFewPieces { over(q.isStalemate ? "Stalemate: Black has no legal move, so it is a draw. Try again." : "Now nobody can win any more. Try again."); return }
             isAnswering = true
-            let past = past
-            app.thinker.start { e, stop in e.search(q, past: past, limit: Limit(nodes: 20_000), stop: stop).move } done: { [weak self] a in
-                guard let self, isAnswering, let a else { return }
-                self.past.append(q.key)
-                answer(isPlaying: true) { a }
-            }
+            think(q)
         default: break
+        }
+    }
+    /// The other side looks for its move.
+    private func think(_ q: Position) {
+        let past = past
+        app.thinker.start { e, stop in e.search(q, past: past, limit: Limit(nodes: 20_000), stop: stop).move } done: { [weak self] a in
+            guard let self, isAnswering, position?.key == q.key, let a else { return }
+            self.past.append(q.key)
+            answer(isPlaying: true) { a }
         }
     }
     private func over(_ t: String) { word = t; app.sound(.no); app.announce(t); isDone = false; isAnswering = false; promotion = nil; picked = nil; stuck = true; refresh() }

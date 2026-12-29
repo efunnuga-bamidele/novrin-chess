@@ -114,6 +114,8 @@ public enum PGN {
         private func isEvent(_ n: Int) -> Bool { b[n] == 91 && isLineStart(n) && b[n...].starts(with: Array("[Event ".utf8)) }
         /// Leaves the rest of a wrong game: up to its result, or to the tags of the next one.
         private mutating func toNextGame() {
+            // A result in a side line is not the end of the game
+            var depth = 0
             while i < b.count {
                 let c = b[i]
                 if isEvent(i) { return }
@@ -125,11 +127,24 @@ public enum PGN {
                 }
                 if c == 123 { while i < b.count, b[i] != 125, !isNewGame(i) { i += 1 }; if i < b.count, b[i] == 125 { i += 1 }; continue }
                 if c == 59 { skipLine(); continue }
+                if c == 40 { depth += 1 } else if c == 41 { depth = max(0, depth - 1) }
                 if isSpace(c) || c == 91 || c == 40 || c == 41 || c == 125 { i += 1; continue }
                 let a = i
                 while i < b.count, !isSpace(b[i]), !"{}()[;".utf8.contains(b[i]) { i += 1 }
-                if ["1-0", "0-1", "1/2-1/2", "*"].contains(text(a..<min(i, a + 8))) { return }
+                if depth == 0, ["1-0", "0-1", "1/2-1/2", "*"].contains(text(a..<min(i, a + 8))) { _ = notesAfterEnd(); return }
             }
+        }
+        /// What is said after the result still belongs to that game. A comment without an end goes up to the next game, never over it.
+        private mutating func notesAfterEnd() -> (notes: [Range<Int>], isOpen: Bool) {
+            var out: [Range<Int>] = []
+            while findGame(), b[i] == 123 {
+                var n = i + 1
+                while n < b.count, b[n] != 125 { if isNewGame(n) { i = n; return (out, true) }; n += 1 }
+                if n >= b.count { i = n; return (out, true) }
+                if out.count < PGN.longestComment { out.append((i + 1)..<n) }
+                i = n + 1
+            }
+            return (out, false)
         }
 
         /// `[Name "value"]`. Nil when it is not one; then the line is left out.
@@ -230,8 +245,12 @@ public enum PGN {
                 }
             }
             if depth > 0 { return wrong("a side line has no end.") }
-            // What is said after the result still belongs to this game
-            while isEnded, findGame(), b[i] == 123, let z = b[i...].firstIndex(of: 125) { note((i + 1)..<z, &g); i = z + 1 }
+            var isOpen = false
+            if isEnded {
+                let (notes, open) = notesAfterEnd()
+                for r in notes { note(r, &g) }
+                isOpen = open
+            }
             if g.steps.isEmpty, g.isUsualStart { return tags.isEmpty && end == nil ? (nil, ": this is not a game.") : wrong("it has no moves.") }
             if end == nil { end = value("Result").flatMap(Outcome.init(rawValue:)) }
             g.setResult(end.map { Result($0, .unknown) })
@@ -241,6 +260,7 @@ public enum PGN {
             g.tags = tags.filter { !["White", "Black", "Result", "SetUp", "FEN"].contains($0.name) && !(["Event", "Site", "Round", "Date"].contains($0.name) && $0.value.allSatisfy { "?.".contains($0) }) }
             g.created = value("Date").flatMap(day) ?? now
             g.changed = now
+            if isOpen { return (g, "\(who): the comment after its result has no end. The game was read without it.") }
             return (g, isFull ? "\(who): it has more than \(mostTags) tags. The game was read, the other tags were left out." : nil)
         }
         private mutating func note(_ r: Range<Int>, _ g: inout Game) {

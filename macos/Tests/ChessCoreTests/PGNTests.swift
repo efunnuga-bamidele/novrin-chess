@@ -60,7 +60,8 @@ import Testing
     /// One wrong game takes no other with it, however the games are set apart.
     @Test func theNextGameIsFound() {
         for t in ["1. e4 zz *\n\n1. d4 d5 *", "1. e4 zz 2. Nf3 {a * inside} 1-0\n1. d4 d5 *", "[Event \"a\"]\n\n1. e4 zz\n[Event \"b\"]\n\n1. d4 d5 *",
-                  "[White \"a\"]\n\n1. e4 zz\n\n[White \"b\"]\n\n1. d4 d5 *", "[Event \"a\"]\n\n1. e4 (1. c4\n[Event \"b\"]\n\n1. d4 d5 *"] {
+                  "[White \"a\"]\n\n1. e4 zz\n\n[White \"b\"]\n\n1. d4 d5 *", "[Event \"a\"]\n\n1. e4 (1. c4\n[Event \"b\"]\n\n1. d4 d5 *",
+                  "1. e4 Kd5 (1... d5 1-0) 2. Nf3 Nf6 1-0\n\n1. d4 d5 *", "1. e4 Kd5 1-0 {White wins}\n\n1. d4 d5 *"] {
             let r = read(t)
             #expect(r.games.map(\.moves.count) == [2] && r.problems.count == 1, "\(t) \(r.problems)")
         }
@@ -68,6 +69,9 @@ import Testing
     @Test func aWordAfterTheResultBelongsToTheGame() {
         let r = read("1. e4 e5 1-0 {White resigns}\n\n1. d4 *")
         #expect(r.problems == [] && r.games.count == 2 && r.games[0].comments == [2: "White resigns"])
+        // Without an end it takes no other game with it
+        let open = read("[Event \"a\"]\n\n1. e4 e5 1-0 {White wins\n\n[Event \"b\"]\n\n1. d4 d5 *\n\n[Event \"c\"]\n\n1. c4 {fine} c5 0-1")
+        #expect(open.games.count == 3 && open.games[0].comments.isEmpty && open.problems.count == 1)
     }
     /// Files made to be slow or huge.
     @Test(arguments: 0..<4) func floods(_ n: Int) {
