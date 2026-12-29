@@ -124,7 +124,7 @@ public struct Warning: Equatable, Sendable {
         guard !stop.isSet, best.move != m else { return nil }
         if q.isMate { return nil }
         let next = engine.search(q, past: g.past() + [p.key], limit: Limit(nodes: nodes, seconds: 1.5), stop: stop), after = q.hasLegalMove ? -next.score : 0
-        guard !stop.isSet, Review.chance(best.score) - Review.chance(after) >= 0.2, best.score > -500, after < 500 else { return nil }
+        guard !stop.isSet, Review.chance(best.score) - Review.chance(after) >= 0.15, best.score > -500, after < 500 else { return nil }
         return Warning(move: m, reason: Reason.words(p, played: m, best: best.line, before: best.score, answer: next.line, after: after))
     }
 }

@@ -23,7 +23,7 @@ extension Position {
     }
 
     /// The move spoken in words.
-    public func words(_ m: Move) -> String {
+    public func words(_ m: Move, withSide: Bool = true) -> String {
         guard let p = self[m.from] else { return m.text }
         var out: String
         if isCastling(m) { out = m.to > m.from ? "castles short" : "castles long" } else {
@@ -33,7 +33,7 @@ extension Position {
             if let k = m.promotion { out += ", becomes a \(k.name)" }
         }
         let next = playing(m)
-        return "\(p.side.name): \(out)" + (next.isCheck ? next.hasLegalMove ? ", check" : ", mate" : next.hasLegalMove ? "" : ", stalemate")
+        return (withSide ? "\(p.side.name): " : "") + out + (next.isCheck ? next.hasLegalMove ? ", check" : ", mate" : next.hasLegalMove ? "" : ", stalemate")
     }
 
     public enum Reading: Equatable, Sendable { case move(Move), unknown, impossible, unclear }

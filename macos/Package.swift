@@ -11,7 +11,7 @@ let package = Package(
         .target(name: "ChessCore", swiftSettings: quick),
         .executableTarget(name: "NovrinChess", dependencies: [
             "ChessCore", .product(name: "NovrinKit", package: "novrin-kit"), .product(name: "NovrinUI", package: "novrin-kit"),
-        ]),
+        ], swiftSettings: quick),
         // Matches between levels and making puzzles. Not part of the app
         .executableTarget(name: "ChessLab", dependencies: ["ChessCore", "PlainChess"]),
         // The rules a second time, to check the first. Not part of the app

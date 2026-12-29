@@ -1,7 +1,7 @@
 /// Why a position or a text is not taken, in plain words.
 public struct Refusal: Error, Equatable, Sendable {
     public let text: String
-    init(_ text: String) { self.text = text }
+    public init(_ text: String) { self.text = text }
 }
 
 extension Position {
