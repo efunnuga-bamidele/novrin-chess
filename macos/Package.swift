@@ -1,0 +1,21 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+// Fast also in a debug build: the tests look at many millions of positions
+let quick: [SwiftSetting] = [.unsafeFlags(["-O"], .when(configuration: .debug))]
+let package = Package(
+    name: "novrin-chess",
+    platforms: [.macOS(.v14)],
+    dependencies: [.package(path: "../../novrin-kit")],
+    targets: [
+        .target(name: "ChessCore", swiftSettings: quick),
+        .executableTarget(name: "NovrinChess", dependencies: [
+            "ChessCore", .product(name: "NovrinKit", package: "novrin-kit"), .product(name: "NovrinUI", package: "novrin-kit"),
+        ]),
+        // Matches between levels and making puzzles. Not part of the app
+        .executableTarget(name: "ChessLab", dependencies: ["ChessCore"]),
+        .testTarget(name: "ChessCoreTests", dependencies: ["ChessCore"], swiftSettings: quick),
+        .testTarget(name: "NovrinChessTests", dependencies: ["NovrinChess", "ChessCore"]),
+    ],
+    swiftLanguageModes: [.v6]
+)
