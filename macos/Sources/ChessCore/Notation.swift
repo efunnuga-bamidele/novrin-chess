@@ -63,7 +63,8 @@ extension Position {
             }
             // A pawn on the last row must say what it becomes; other pieces never do
             let found = all.filter { m in
-                m.to == to && m.promotion == promotion && (kind == nil || self[m.from]?.kind == kind) && (file == nil || Squares.file(m.from) == file) && (rank == nil || Squares.rank(m.from) == rank)
+                // `Kg1` is a step of the king, never castling
+                !(kind == .king && rest.count < 2 && isCastling(m)) && m.to == to && m.promotion == promotion && (kind == nil || self[m.from]?.kind == kind) && (file == nil || Squares.file(m.from) == file) && (rank == nil || Squares.rank(m.from) == rank)
             }
             return found.count == 1 ? .move(found[0]) : found.isEmpty ? .impossible : .unclear
         }

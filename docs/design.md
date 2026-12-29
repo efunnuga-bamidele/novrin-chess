@@ -12,6 +12,7 @@ A game that is played in the app ends by itself:
 - **Repetition**: the same position for the third time. Same means: pieces, side to move, castling rights, and an en passant capture that is really legal.
 - **Fifty moves** by each side without a pawn move or a capture.
 - **Too few pieces**: king against king, with at most one knight, or only bishops that all stand on squares of one colour.
+- **Length**: after 600 moves of each side the game ends as a draw. The app keeps no longer ones.
 - **Time**: who runs out of time loses. It is a draw when the other side could not mate with any help (for example a lone king).
 - **Giving up**, or a **draw** two people agree on.
 
@@ -43,7 +44,7 @@ Own work, in Swift, one thread. No code, tables or numbers of other engines.
   It leaves out or shortens hopeless late moves, tries a pass, and looks deeper when in check.
 - **Value of a position**: pieces, places (by formulas, blended from opening to ending), moving room, pawns (double, alone, passed), pair of bishops, rooks on open lines, shelter of the king, and driving a lone king to the edge.
 - **Draws** by repetition, fifty moves and too few pieces are part of the search; the game so far is given to it.
-- **Always ends**: a limit on nodes, on time or on depth, and a stop flag that is looked at every 1,024 nodes. At most 100 half moves deep, with room set aside before, on a thread of its own with a stack of 16 MB.
+- **Always ends**: a limit on nodes, on time or on depth, and a stop flag that is looked at every 1,024 nodes. At most 128 half moves deep, with room set aside before, on a thread of its own with a stack of 16 MB.
   It always gives a legal move when there is one, also when it is stopped at once.
 
 **Quiet Mac.** It thinks only when it is its turn, or when a hint, a warning or a review was asked for. It never thinks while the user thinks. One search at a time; a new one stops the last.
@@ -113,7 +114,7 @@ Each step says what to do and checks it by the rules.
 | `progress.json` | puzzles solved, lessons done, which game is on the board |
 | `settings.json` | look, sound, help, last choices |
 
-Each has `version`. Saving writes a new file beside the old one, brings it to the disk, and swaps it.
+Each has `version`. Saving writes a new file beside the old one, brings it to the disk, and swaps it. Only games read from a PGN file are not brought to the disk one by one: the file still has them.
 
 - **Damaged** (cannot be read, or its moves are not legal: every game is played through when it is read): renamed to `<name> damaged <n>.json`, never deleted or overwritten, and the app says so. Other games are not touched.
 - **Newer version**: not touched and not overwritten; the app says so. For progress and settings this version keeps its own file beside it, `<name> v1.json`. When both can be read later they are put together.

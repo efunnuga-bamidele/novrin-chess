@@ -34,7 +34,7 @@ public enum Outcome: String, Codable, Sendable {
     public var winner: Side? { self == .white ? .white : self == .black ? .black : nil }
 }
 public enum Ending: String, Codable, Sendable {
-    case mate, stalemate, repetition, fifty, material, time, timeWithoutMate, resigned, agreed, unknown
+    case mate, stalemate, repetition, fifty, material, time, timeWithoutMate, resigned, agreed, length, unknown
 }
 public struct Result: Hashable, Codable, Sendable {
     public let outcome: Outcome, ending: Ending
@@ -52,6 +52,7 @@ public struct Result: Hashable, Codable, Sendable {
         case .timeWithoutMate: return "The time is up, but the other side cannot mate. A draw."
         case .resigned: return "\(l) gave up. \(w) wins."
         case .agreed: return "A draw was agreed."
+        case .length: return "\(Game.longest / 2) moves were played, the most the app keeps. A draw."
         case .unknown: return outcome == .draw ? "A draw." : "\(w) won."
         }
     }
@@ -82,7 +83,7 @@ public struct Game: Sendable, Equatable, Identifiable {
     /// Names that were given. Empty: what the player is.
     public var whiteName = "", blackName = ""
     public let clock: ClockRule?
-    /// Seconds the side to move has used for the move it is thinking about.
+    /// Seconds the side to move has used for the move it is thinking about, or was when the game ended.
     public var spent = 0.0
     public private(set) var result: Result?
     /// From a file of others: nobody plays it here.
@@ -122,7 +123,7 @@ public struct Game: Sendable, Equatable, Identifiable {
     public func left(_ s: Side) -> Double? {
         guard let clock else { return nil }
         let t = steps.last(where: { $0.times != nil })?.times ?? Times(Double(clock.base), Double(clock.base))
-        return max(0, t[s] - (s == turn && !isOver ? spent : 0))
+        return max(0, t[s] - (s == turn ? spent : 0))
     }
     /// How often the position on the board has been there, itself included.
     public var repetitions: Int { count(positions.count - 1) }
@@ -167,7 +168,7 @@ public struct Game: Sendable, Equatable, Identifiable {
             if p.hasTooFewPieces { result = Result(.draw, .material) }
             else if repetitions >= 3 { result = Result(.draw, .repetition) }
             else if p.quiet >= 100 { result = Result(.draw, .fifty) }
-            else if steps.count >= Self.longest { result = Result(.draw, .agreed) }
+            else if steps.count >= Self.longest { result = Result(.draw, .length) }
         }
     }
     /// Back by so many half moves. A game that had ended goes on.
@@ -202,6 +203,8 @@ public struct Game: Sendable, Equatable, Identifiable {
     }
     /// Another game of the same kind, or a copy that can be continued.
     public mutating func renew(id: String = Game.newID()) { self.id = id }
+    /// After taking back from the end: another game. What was taken back stays only in the finished one, so nothing is won twice.
+    public mutating func branch() { renew(); undone = [] }
 
     /// What the result means for the person who played against the computer.
     public var personSide: Side? { white.isPerson && !black.isPerson ? .white : black.isPerson && !white.isPerson ? .black : nil }

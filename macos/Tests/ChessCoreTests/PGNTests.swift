@@ -33,7 +33,7 @@ import Testing
     }
     @Test func damagedGamesAreNamedAndSkipped() {
         let good = "[Event \"x\"]\n[White \"C\"]\n[Black \"D\"]\n\n1. e4 e5 1/2-1/2\n\n"
-        for (bad, word) in [("1. e4 e5 2. Ke3 Nc6 1-0", "“Ke3” is not possible"), ("1. e4 hello 1-0", "“hello” is not a move"), ("1. e4 {no end 1-0", "comment has no end"), ("1. e4 e5 2. Nf3 Nf6 3. -- *", "is not"), ("*", "no moves"),
+        for (bad, word) in [("1. e4 e5 2. Ke3 Nc6 1-0", "“Ke3” is not possible"), ("1. e4 hello 1-0", "“hello” is not a move"), ("1. e4 {no end 1-0", "comment has no end"), ("1. e4 e5 (1... c5 2. Nf3 d6 1-0", "side line has no end"), ("1. e4 e5 2. Nf3 Nf6 3. -- *", "is not"), ("*", "no moves"),
                             ("1. f3 e5 2. g4 Qh4# 3. a3 *", "not possible"), ("1. Nf3 Nf6 2. Nd4 Nd5 3. Nc3 Nc6 4. Nb5 *", "more than one")] {
             let r = read(good + "[Event \"bad\"]\n[White \"A\"]\n[Black \"B\"]\n\n\(bad)\n\n" + good)
             #expect(r.games.count == 2 && r.games.allSatisfy { $0.whiteName == "C" }, "\(bad)")
@@ -47,7 +47,8 @@ import Testing
     @Test func limits() {
         #expect(PGN.read(Data(count: PGN.mostBytes + 1)).problems == ["The file is larger than 32 MB."])
         // Deep side lines and endless things cost no stack and end
-        #expect(read("1. e4 " + String(repeating: "(", count: 2_000_000) + " e5").games.count == 1)
+        let deep = read("1. e4 " + String(repeating: "(", count: 2_000_000) + " e5")
+        #expect(deep.games.isEmpty && deep.problems.count == 1 && deep.problems[0].contains("side line has no end"))
         let tags = (0..<100).map { "[T\($0) \"\(String(repeating: "x", count: 5_000))\"]\n" }.joined()
         let r = read(tags + "\n1. e4 *")
         #expect(r.games.first?.tags.count == PGN.mostTags && r.games.first!.tags.allSatisfy { $0.value.count <= PGN.longestTag } && r.problems.count == 1)
@@ -55,6 +56,36 @@ import Testing
         #expect(read(long + " *").problems.first?.contains("more than 600 moves") == true)
         let many = read(String(repeating: "1. e4 *\n", count: PGN.mostGames + 5))
         #expect(many.games.count == PGN.mostGames && many.problems.count == 1)
+    }
+    /// One wrong game takes no other with it, however the games are set apart.
+    @Test func theNextGameIsFound() {
+        for t in ["1. e4 zz *\n\n1. d4 d5 *", "1. e4 zz 2. Nf3 {a * inside} 1-0\n1. d4 d5 *", "[Event \"a\"]\n\n1. e4 zz\n[Event \"b\"]\n\n1. d4 d5 *",
+                  "[White \"a\"]\n\n1. e4 zz\n\n[White \"b\"]\n\n1. d4 d5 *", "[Event \"a\"]\n\n1. e4 (1. c4\n[Event \"b\"]\n\n1. d4 d5 *"] {
+            let r = read(t)
+            #expect(r.games.map(\.moves.count) == [2] && r.problems.count == 1, "\(t) \(r.problems)")
+        }
+    }
+    @Test func aWordAfterTheResultBelongsToTheGame() {
+        let r = read("1. e4 e5 1-0 {White resigns}\n\n1. d4 *")
+        #expect(r.problems == [] && r.games.count == 2 && r.games[0].comments == [2: "White resigns"])
+    }
+    /// Files made to be slow or huge.
+    @Test(arguments: 0..<4) func floods(_ n: Int) {
+        let t = Date()
+        switch n {
+        case 0:
+            let g = read("1. e4 " + String(repeating: "{a}", count: 3_000_000) + " e5 *").games.first
+            #expect(g?.steps.count == 2 && g!.comments[1]!.count <= PGN.longestComment)
+        case 1: #expect(read(String(repeating: "1-0 ", count: 3_000_000)).problems.count == PGN.mostProblems + 1)
+        case 2:
+            let g = read("1. e4 {" + String(repeating: "e\u{301}\u{302}\u{303}\u{304}", count: 100_000) + "} *").games.first
+            #expect(g!.comments[1]!.utf8.count <= 8 * PGN.longestComment)
+        default:
+            var seen = 0
+            let r = PGN.read(Data(String(repeating: "1. e4 e5 *\n", count: 3_000).utf8)) { _ in seen += 1 }
+            #expect(seen == 3_000 && r.games.isEmpty && r.problems.isEmpty)
+        }
+        #expect(Date().timeIntervalSince(t) < 20)
     }
     @Test func latinAndMarks() {
         var d = Data("[White \"M".utf8); d.append(0xFC); d.append(Data("ller\"]\r\n\r\n% a line for programs\r\n1.e4 e5 2.0-0?? *".utf8))

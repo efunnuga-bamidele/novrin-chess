@@ -254,13 +254,14 @@ import Observation
         saveGame()
         thinker.cancel()
         isThinking = false
+        isHinting = false
         settled(isDropped: isDropped)
     }
     /// After every change: clock and computer run when they should, and rest otherwise.
     private func settled(isDropped: Bool = false) {
         runClock()
         if isThinking, !isRunning { thinker.cancel(); isThinking = false }
-        if isHinting, !canPlay { thinker.cancel(); isHinting = false }
+        if isHinting, !canPlay || page != .play { thinker.cancel(); isHinting = false }
         if checking != nil, page != .play || !isWatched || isPaused || isChoosing || editor != nil { thinker.cancel(); checking = nil }
         think()
         refresh(isDropped: isDropped)
@@ -320,7 +321,7 @@ import Observation
         let n = stepsBack(g), wasOver = g.isOver
         g.takeBack(n)
         // The finished game stays as it is; this is another one
-        if wasOver { g.renew(); g.created = Date() }
+        if wasOver { g.branch(); g.created = Date() }
         spent = 0
         game = g
         changed()
@@ -394,7 +395,6 @@ import Observation
         start = p == .start ? nil : p
         editor = nil
         question = nil
-        if isPaused { isPaused = false }
         page = .play
         isChoosing = true
         settled()
@@ -525,7 +525,7 @@ import Observation
         guard let g = game, g.clock != nil else { if !clocks.isEmpty { clocks = [:] }; return }
         var new: [Side: String] = [:]
         for s in Side.allCases {
-            let left = max(0, g.left(s)! + (s == g.turn && !g.isOver ? g.spent - spent : 0))
+            let left = max(0, g.left(s)! + (s == g.turn ? g.spent - spent : 0))
             new[s] = Self.time(left)
             if s == g.turn, isShort != (left < 21) { isShort = left < 21 }
         }
@@ -542,7 +542,7 @@ import Observation
     /// Saves the game on the board. A game without a move is not one yet.
     private func saveGame() {
         guard var g = game else { return }
-        g.spent = g.isOver ? 0 : spent
+        g.spent = spent
         game?.spent = g.spent
         guard !g.steps.isEmpty || !g.undone.isEmpty else { retry(); return }
         keep(g)
@@ -634,7 +634,9 @@ import Observation
         if let why { troubles.append("Not all games could be deleted. \(why)") }
     }
     /// Before the app ends or goes behind others.
-    func leave() { keepTime(); saveGame() }
+    func leave() { keepTime(); saveGame(); review?.save() }
+    /// Something could still not be written.
+    var isUnsaved: Bool { retry(); return !unsaved.isEmpty }
     private func save(_ what: String, _ work: () throws -> Void) {
         do { try work(); cannotSave.remove(what) } catch {
             // Said once, until it works again
@@ -671,9 +673,14 @@ import Observation
                     switch one {
                     case .failure(let r): bad.append(r.text)
                     case .success(let d):
-                        let r = PGN.read(d)
+                        // Each is saved as soon as it is read: thousands of long games would need much memory
+                        var why: String?
+                        let r = PGN.read(d) { g in
+                            guard why == nil else { return }
+                            do { try store.save(g, isFlushed: false); out.append(GameLine(g)) } catch { why = error.localizedDescription }
+                        }
                         bad += r.problems
-                        for g in r.games { do { try store.save(g, isFlushed: false); out.append(GameLine(g)) } catch { bad.append("A game could not be saved. \(error.localizedDescription)"); break } }
+                        if let why { bad.append("Not all games could be saved. \(why)") }
                     }
                 }
                 return (out, bad)
@@ -687,8 +694,17 @@ import Observation
         }
     }
     func text(of ids: [String]) -> String { PGN.text(ids.compactMap(saved)) }
-    func write(_ ids: [String], to url: URL) {
-        do { try SafeFile.write(Data(text(of: ids).utf8), to: url); say(ids.count == 1 ? "The game is in “\(url.lastPathComponent)”." : "\(ids.count) games are in “\(url.lastPathComponent)”.") } catch { troubles.append("The file cannot be written. \(error.localizedDescription)") }
+    func write(_ ids: [String], to url: URL) async {
+        // Thousands take a while, so they are read beside the window
+        let store = store, here = Dictionary((Array(unsaved.values) + [game].compactMap { $0 }).map { ($0.id, $0) }) { $1 }
+        let (n, why) = await Task.detached(priority: .userInitiated) { () -> (Int, String?) in
+            var n = 0, parts: [String] = []
+            for id in ids { if let g = here[id] ?? store.load(id).game { n += 1; parts.append(PGN.text(g)) } }
+            do { if n > 0 { try SafeFile.write(Data(parts.joined(separator: "\n").utf8), to: url) }; return (n, nil) } catch { return (n, error.localizedDescription) }
+        }.value
+        if let why { troubles.append("The file cannot be written. \(why)"); return }
+        if n < ids.count { troubles.append("\(ids.count - n) of \(ids.count) games could not be read and are not in the file.") }
+        if n > 0 { say(n == 1 ? "The game is in “\(url.lastPathComponent)”." : "\(n) games are in “\(url.lastPathComponent)”.") }
     }
     /// The position on the board as FEN.
     var shownPosition: Position? {

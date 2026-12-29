@@ -34,7 +34,7 @@ public struct Level: Sendable, Equatable {
         var dice = Dice(g.seed &+ p.key &+ UInt64(number))
         if g.steps.count < book, g.isUsualStart, let m = Openings.move(p, &dice), all.contains(m) { return m }
         if depth == 0 { return engine.search(p, past: g.past(), limit: Limit(nodes: nodes ?? self.nodes, seconds: min(seconds, most ?? seconds)), stop: stop).move }
-        var view = View(level: self, seed: Dice.mix(g.seed &+ UInt64(g.steps.count)), last: g.steps.last?.move)
+        var view = View(level: self, seed: Dice.mix(g.seed &+ UInt64(g.steps.count)), last: g.steps.last?.move, stop: stop)
         return view.choose(p, all, g, stop)
     }
     /// What the clock allows for one move.
@@ -43,10 +43,12 @@ public struct Level: Sendable, Equatable {
 
 /// How a weak level looks at a position: not far, and not at everything.
 private struct View {
-    let level: Level, seed: UInt64, last: Move?
+    let level: Level, seed: UInt64, last: Move?, stop: Stop
     private var nodes = 0
+    /// Far more than a usual position needs. With many queens on the board it would take minutes otherwise.
+    private static let most = 400_000
 
-    init(level: Level, seed: UInt64, last: Move?) { self.level = level; self.seed = seed; self.last = last }
+    init(level: Level, seed: UInt64, last: Move?, stop: Stop) { self.level = level; self.seed = seed; self.last = last; self.stop = stop }
 
     /// The same move in the same position is always seen, or never.
     private func chance(_ p: Position, _ m: Move, _ salt: UInt64) -> Double { Double(Dice.mix(p.key ^ seed ^ UInt64(m.raw) &* 0x9E37_79B9 ^ salt) >> 11) / Double(1 << 53) }
@@ -78,6 +80,8 @@ private struct View {
             var v: Int
             if next.hasTooFewPieces || (next.quiet > 3 && g.positions.suffix(next.quiet + 1).contains { $0.isSame(as: next) }) { v = 0 }
             else { v = -look(next, level.depth - 1, -100_000, 100_000, 1, m) }
+            // A value from a look that was broken off says nothing
+            if stop.isSet { break }
             v += Int((chance(p, m, 99) - 0.5) * 2 * Double(level.doubt))
             if v > high { high = v; best = m }
         }
@@ -85,6 +89,7 @@ private struct View {
     }
     private mutating func look(_ p: Position, _ depth: Int, _ low: Int, _ high: Int, _ ply: Int, _ before: Move) -> Int {
         nodes += 1
+        if nodes > Self.most || nodes & 1_023 == 0 && stop.isSet { nodes = max(nodes, Self.most); return withUnsafePointer(to: p, Evaluation.value) }
         let isCheck = p.isCheck
         var low = low, best = -100_000, isAny = false
         let isEnd = depth <= 0

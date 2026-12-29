@@ -35,7 +35,7 @@ struct PlayPage: View {
             HStack(spacing: 14) {
                 ZStack {
                     BoardHolder(board: model.board)
-                    if model.isPaused { paused }
+                    if model.isPaused, !model.isChoosing { paused }
                     if let p = model.promotion { PromotionCard(side: g.turn, style: model.settings.style) { model.promote($0) }.id(p.from) }
                     if let w = model.warning { WarningCard(model: model, warning: w, position: g.position) }
                     if let q = model.question { QuestionCard(model: model, question: q) }

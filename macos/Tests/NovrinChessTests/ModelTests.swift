@@ -121,7 +121,53 @@ import Testing
         #expect(m.clocks == left)
         // The rest of the minute, put in by hand
         m.passTime(61)
+        #expect(m.clocks[.white] == "0:00.0" && m.clocks[.black] == "1:00")
         #expect(m.game?.result?.outcome.winner == .black && !m.isTicking && file(m.game!.id)?.isOver == true)
+    }
+    @Test func aHintThatIsNotWaitedForCanBeAskedAgain() async throws {
+        let m = model()
+        m.askHint()
+        play(m, "e4")
+        #expect(!m.isHinting)
+        m.askHint()
+        #expect(m.isHinting)
+        m.page = .puzzles
+        #expect(!m.isHinting)
+    }
+    @Test func aWinCountsOnce() throws {
+        let m = model()
+        play(m, "e4 e5 Bc4 Nc6 Qh5 Nf6 Qxf7#")
+        m.takeBack()
+        #expect(!m.canBringBack && m.lines.count { $0.isOver } == 1)
+    }
+    @Test func pauseStaysWhenNoNewGameIsStarted() {
+        let m = model(clock: ClockRule(5, 0))
+        play(m, "e4 e5")
+        m.pause()
+        m.choose()
+        m.isChoosing = false
+        #expect(m.isPaused && !m.isTicking)
+        m.choose(); m.begin()
+        #expect(!m.isPaused)
+    }
+    @Test func halfAReviewIsKept() async throws {
+        let m = model()
+        play(m, "e4 e5 Bc4 Nc6 Qh5 Nf6 Qxf7#")
+        let g = try #require(m.game)
+        m.look(at: g)
+        m.review?.start()
+        await wait { (m.review?.game.review?.scores.count ?? 0) > 0 }
+        m.leave()
+        #expect((file(g.id)?.review?.scores.count ?? 0) > 0)
+    }
+    @Test func manyGamesAreWrittenTogether() async throws {
+        let m = model()
+        play(m, "e4 e5")
+        m.read(text: Demo.opera)
+        await wait { !m.isImporting }
+        let url = folder.appendingPathComponent("out.pgn"), ids = m.lines.map(\.id)
+        await m.write(ids + ["missing"], to: url)
+        #expect(PGN.read(try Data(contentsOf: url)).games.count == 2 && m.troubles.count == 1 && m.notice?.text.hasPrefix("2 games") == true)
     }
     @Test func deletingTheGameOnTheBoardLeavesNoGhost() async throws {
         let m = model(1)

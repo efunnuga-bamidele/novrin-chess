@@ -2,7 +2,7 @@ import Foundation
 
 /// Games as text, as nearly all chess programs write and read them.
 public enum PGN {
-    public static let mostBytes = 32 << 20, mostGames = 5_000, mostTags = 40, longestTag = 250, longestComment = 1_000
+    public static let mostBytes = 32 << 20, mostGames = 5_000, mostTags = 40, longestTag = 250, longestComment = 1_000, mostProblems = 1_000
 
     public struct Reading: Sendable {
         public var games: [Game] = []
@@ -63,7 +63,8 @@ public enum PGN {
 
     // MARK: Reading
 
-    public static func read(_ data: Data, now: Date = Date(), isStopped: () -> Bool = { false }) -> Reading {
+    /// `each`: takes every game as soon as it is read; then they are not collected, so a large file needs little memory.
+    public static func read(_ data: Data, now: Date = Date(), each: ((Game) -> Void)? = nil) -> Reading {
         var out = Reading()
         guard data.count <= mostBytes else { out.problems = ["The file is larger than 32 MB."]; return out }
         var bytes = [UInt8](data)
@@ -71,13 +72,13 @@ public enum PGN {
         if bytes.contains(0) { out.problems = ["This is not a text file with games."]; return out }
         // Old programs write Latin-1
         if String(bytes: bytes, encoding: .utf8) == nil { bytes = Array(String(String.UnicodeScalarView(bytes.map { UnicodeScalar($0) })).utf8) }
-        var r = Reader(b: bytes), number = 0
-        while !isStopped() {
-            guard r.findGame() else { break }
-            if out.games.count >= mostGames { out.problems.append("Only the first \(mostGames) games were read. The rest of the file was left out."); break }
+        var r = Reader(b: bytes), number = 0, good = 0
+        while r.findGame() {
+            if out.problems.count >= mostProblems { out.problems.append("There is too much in it that is no game. The rest of the file was left out."); break }
+            if good >= mostGames { out.problems.append("Only the first \(mostGames) games were read. The rest of the file was left out."); break }
             number += 1
             let (game, problem) = r.game(now)
-            if let game { out.games.append(game) }
+            if let game { good += 1; if let each { each(game) } else { out.games.append(game) } }
             if let problem { out.problems.append("Game \(number)\(problem)") }
         }
         if number == 0, out.problems.isEmpty { out.problems = ["No game was found in it."] }
@@ -87,6 +88,10 @@ public enum PGN {
     private struct Reader {
         let b: [UInt8]
         var i = 0
+        /// Here the comment is as long as it may be.
+        private var fullNote: Int?
+
+        init(b: [UInt8]) { self.b = b }
 
         private func isSpace(_ c: UInt8) -> Bool { c == 32 || (9...13).contains(c) }
         private func isLineStart(_ n: Int) -> Bool { n == 0 || b[n - 1] == 10 || b[n - 1] == 13 }
@@ -106,7 +111,26 @@ public enum PGN {
             }
             return false
         }
-        private mutating func toNextGame() { while i < b.count, !isNewGame(i) { i += 1 } }
+        private func isEvent(_ n: Int) -> Bool { b[n] == 91 && isLineStart(n) && b[n...].starts(with: Array("[Event ".utf8)) }
+        /// Leaves the rest of a wrong game: up to its result, or to the tags of the next one.
+        private mutating func toNextGame() {
+            while i < b.count {
+                let c = b[i]
+                if isEvent(i) { return }
+                if c == 91, isLineStart(i), i + 1 < b.count, (65...90).contains(b[i + 1]) {
+                    // Any other tag only after an empty line
+                    var k = i - 1, lines = 0
+                    while k >= 0, isSpace(b[k]) { if b[k] == 10 { lines += 1 }; k -= 1 }
+                    if lines >= 2 { return }
+                }
+                if c == 123 { while i < b.count, b[i] != 125, !isNewGame(i) { i += 1 }; if i < b.count, b[i] == 125 { i += 1 }; continue }
+                if c == 59 { skipLine(); continue }
+                if isSpace(c) || c == 91 || c == 40 || c == 41 || c == 125 { i += 1; continue }
+                let a = i
+                while i < b.count, !isSpace(b[i]), !"{}()[;".utf8.contains(b[i]) { i += 1 }
+                if ["1-0", "0-1", "1/2-1/2", "*"].contains(text(a..<min(i, a + 8))) { return }
+            }
+        }
 
         /// `[Name "value"]`. Nil when it is not one; then the line is left out.
         private mutating func tag() -> Tag? {
@@ -162,7 +186,7 @@ public enum PGN {
                 switch c {
                 case 91:
                     // Tags of the next game
-                    if depth == 0 || isNewGame(i) { isEnded = true } else { i += 1 }
+                    if depth == 0 || isEvent(i) { isEnded = true } else { i += 1 }
                 case 123:
                     let a = i + 1
                     i += 1
@@ -205,6 +229,9 @@ public enum PGN {
                     }
                 }
             }
+            if depth > 0 { return wrong("a side line has no end.") }
+            // What is said after the result still belongs to this game
+            while isEnded, findGame(), b[i] == 123, let z = b[i...].firstIndex(of: 125) { note((i + 1)..<z, &g); i = z + 1 }
             if g.steps.isEmpty, g.isUsualStart { return tags.isEmpty && end == nil ? (nil, ": this is not a game.") : wrong("it has no moves.") }
             if end == nil { end = value("Result").flatMap(Outcome.init(rawValue:)) }
             g.setResult(end.map { Result($0, .unknown) })
@@ -216,14 +243,21 @@ public enum PGN {
             g.changed = now
             return (g, isFull ? "\(who): it has more than \(mostTags) tags. The game was read, the other tags were left out." : nil)
         }
-        private func note(_ r: Range<Int>, _ g: inout Game) {
+        private mutating func note(_ r: Range<Int>, _ g: inout Game) {
+            let k = g.steps.count
+            if g.comments[k] == nil { fullNote = nil } else if fullNote == k { return }
             // What programs write for themselves, such as clock times, is not for people
             var s = text(r.lowerBound..<min(r.upperBound, r.lowerBound + 8 * longestComment)), n = 0
             while let a = s.range(of: "[%"), let z = s.range(of: "]", range: a.upperBound..<s.endIndex), n < 50 { s.removeSubrange(a.lowerBound..<z.upperBound); n += 1 }
             s = s.split(whereSeparator: \.isWhitespace).joined(separator: " ")
             guard !s.isEmpty else { return }
-            let k = g.steps.count
-            g.comments[k] = String(((g.comments[k].map { $0 + " " } ?? "") + s).prefix(longestComment))
+            if g.comments[k] == nil { g.comments[k] = s } else { g.comments[k]! += " " + s }
+            guard g.comments[k]!.utf8.count > longestComment else { return }
+            // Counted in letters, but a letter with a thousand marks on it is not one
+            let all = g.comments[k]!
+            guard all.unicodeScalars.count >= longestComment else { return }
+            g.comments[k] = String(String(String.UnicodeScalarView(all.unicodeScalars.prefix(2 * longestComment))).prefix(longestComment))
+            fullNote = k
         }
         private func day(_ s: String) -> Date? {
             let p = s.split(separator: ".").map { Int($0) }

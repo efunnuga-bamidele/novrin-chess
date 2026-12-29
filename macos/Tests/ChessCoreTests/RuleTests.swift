@@ -17,6 +17,37 @@ import Testing
         for (i, c) in counts.enumerated() { #expect(p.perft(i + 1) == c, "depth \(i + 1) of \(fen)") }
     }
 
+    /// Positions that no game leads to, but that can be set up: both sets of rules agree on them too.
+    @Test(arguments: 0..<4) func sameOnOddPositions(_ start: Int) throws {
+        var dice = Dice(UInt64(start) &+ 7_000), found = 0
+        while found < 1_500 {
+            var all: [Square: Piece] = [:]
+            // Kings and rooks often at home, so castling is there
+            all[dice.below(3) > 0 ? 4 : dice.below(64)] = Piece(.white, .king)
+            let k = dice.below(3) > 0 ? 60 : dice.below(64)
+            guard all[k] == nil else { continue }
+            all[k] = Piece(.black, .king)
+            for (s, side) in [(0, Side.white), (7, .white), (56, .black), (63, .black)] where all[s] == nil && dice.below(2) == 0 { all[s] = Piece(side, .rook) }
+            for _ in 0..<dice.below(16) {
+                let s = dice.below(64), kind = [Kind.pawn, .pawn, .knight, .bishop, .rook, .queen][dice.below(6)]
+                if all[s] == nil, kind != .pawn || (8..<56).contains(s) { all[s] = Piece(dice.below(2) == 0 ? .white : .black, kind) }
+            }
+            let turn: Side = dice.below(2) == 0 ? .white : .black
+            // A square behind a pawn that could just have moved two
+            let passing = all.filter { $1 == Piece(turn.other, .pawn) && Squares.rank($0) == (turn == .white ? 4 : 3) }.keys.sorted().map { turn == .white ? $0 + 8 : $0 - 8 }.first { all[$0] == nil && all[turn == .white ? $0 + 8 : $0 - 8] == nil }
+            guard let p = (try? Position(all, turn: turn, castling: ["K", "Q", "k", "q"], passing: passing)) ?? (try? Position(all, turn: turn, castling: ["K", "Q", "k", "q"])) else { continue }
+            found += 1
+            let plain = PlainChess(p.fen)
+            #expect(Set(p.legalMoves.map(\.text)) == Set(plain.steps.map(\.text)), "\(p.fen)")
+            for s in plain.steps { #expect(p.after(Move(s.text)!)!.legalMoves.count == plain.played(s).steps.count, "\(p.fen) \(s.text)") }
+        }
+    }
+    /// `Kg1` is not another way to castle.
+    @Test func aStepOfTheKingIsNotCastling() throws {
+        let p = try Position(fen: "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1")
+        #expect(p.read("Kg1") == .impossible && p.read("Kc1") == .impossible && p.read("O-O") == .move(Move("e1g1")!) && p.read("e1c1") == .move(Move("e1c1")!))
+    }
+
     /// Thousands of positions from random games: both sets of rules know the same moves, and key, FEN and notation hold.
     @Test(arguments: 0..<8) func sameAsPlainRules(_ start: Int) throws {
         var dice = Dice(UInt64(start) &+ 99)

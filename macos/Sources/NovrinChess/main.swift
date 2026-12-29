@@ -51,6 +51,20 @@ import SwiftUI
     func windowWillClose(_ notification: Notification) { model.isWatched = false; model.leave() }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
+    /// Only when something could not be saved.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let model, model.player.isReal else { return .terminateNow }
+        model.leave()
+        guard model.isUnsaved else { return .terminateNow }
+        let a = NSAlert()
+        a.messageText = "Your last moves are not saved."
+        a.informativeText = "The game cannot be written to your disk, perhaps because it is full. If you quit now, what is not saved is lost."
+        a.addButton(withTitle: "Go Back")
+        a.addButton(withTitle: "Quit Anyway")
+        if a.runModal() == .alertSecondButtonReturn { return .terminateNow }
+        window.makeKeyAndOrderFront(nil)
+        return .terminateCancel
+    }
     func applicationWillTerminate(_ notification: Notification) { model?.leave() }
 
     // MARK: Menu

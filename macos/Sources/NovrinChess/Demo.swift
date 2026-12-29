@@ -83,7 +83,7 @@ import ChessCore
         let italian = "e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb4 Nc3 Nxe4 O-O Bxc3"
         switch scene {
         case "start": break
-        case "new": start(); play(italian); m.choose()
+        case "new": start(); play(italian); m.settings.isAlone = true; m.choose()
         case "editor": m.choose(); m.edit(); m.editor?.brush = .piece(Piece(.white, .knight)); m.editor?.press(36, isDropped: false)
         case "picked": start(); play(italian); m.press(3)
         case "hint": start(); play(italian); m.askHint(); try? await Task.sleep(for: .seconds(1.4))

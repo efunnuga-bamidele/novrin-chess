@@ -225,7 +225,7 @@ import OSLog
         key(20, "3", .command, in: w)
         await expect("⌘3 leads to the games") { m.page == .games && m.lines.count >= 2 }
         let pgn = root.appendingPathComponent("game.pgn")
-        m.write([over.id, first.id], to: pgn)
+        await m.write([over.id, first.id], to: pgn)
         let before = m.lines.count
         m.read([pgn])
         await expect("a PGN file comes back in") { !m.isImporting && m.lines.count == before + 2 }

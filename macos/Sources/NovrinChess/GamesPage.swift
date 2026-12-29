@@ -17,7 +17,7 @@ import UniformTypeIdentifiers
         let p = NSSavePanel()
         p.nameFieldStringValue = ids.count == 1 ? "Game.pgn" : "Games.pgn"
         p.isExtensionHidden = false
-        if p.runModal() == .OK, let u = p.url { model.write(ids, to: u) }
+        if p.runModal() == .OK, let u = p.url { Task { await model.write(ids, to: u) } }
     }
 }
 

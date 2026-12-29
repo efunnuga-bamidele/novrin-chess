@@ -170,6 +170,22 @@ import Testing
     }
 }
 
+@Suite struct WeakLevelTests {
+    /// A board full of queens: every level still answers soon, and stops when it is told to.
+    @Test(arguments: 1...6) func manyQueens(_ n: Int) throws {
+        let p = try Position(fen: "3q1qrk/1q1q1qpp/q1q5/8/8/5Q1Q/PP1Q1Q1Q/KR1Q1Q2 w - - 0 1")
+        var g = Game(start: p)
+        g.seed = 3
+        var t = Date()
+        let m = Level[n].move(in: g, engine: Engine(megabytes: 1), seconds: 5)
+        #expect(m.map(p.isLegal) == true && Date().timeIntervalSince(t) < 6)
+        t = Date()
+        let stop = Stop()
+        stop.now()
+        #expect(Level[n].move(in: g, engine: Engine(megabytes: 1), stop: stop).map(p.isLegal) == true && Date().timeIntervalSince(t) < 0.5)
+    }
+}
+
 @Suite struct LessonTests {
     @Test func everyStepCanBeDone() throws {
         for l in Lesson.all {

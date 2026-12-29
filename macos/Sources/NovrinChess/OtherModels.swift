@@ -145,7 +145,7 @@ import Observation
         mistakes = r.mistakes(in: game)
         refresh()
     }
-    private func save() { if let n = game.review?.scores.count, n != lastSaved { lastSaved = n; app.reviewed(game) } }
+    func save() { if let n = game.review?.scores.count, n != lastSaved { lastSaved = n; app.reviewed(game) } }
     func stop() { job?.cancel(); job = nil; isWorking = false; save() }
     func close() { stop() }
     func refresh() {
