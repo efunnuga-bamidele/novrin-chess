@@ -93,7 +93,10 @@ public struct Game: Sendable, Equatable, Identifiable {
     public var hints = 0, takenBack = 0
     /// Chooses what the computer overlooks and how it opens.
     public var seed: UInt64 = 0
-    public var created = Date(timeIntervalSince1970: 0), changed = Date(timeIntervalSince1970: 0)
+    /// Whole seconds, as in the file.
+    public var created = Date(timeIntervalSince1970: 0) { didSet { created = Self.whole(created) } }
+    public var changed = Date(timeIntervalSince1970: 0) { didSet { changed = Self.whole(changed) } }
+    private static func whole(_ d: Date) -> Date { Date(timeIntervalSince1970: d.timeIntervalSince1970.rounded()) }
     public var review: Review?
 
     public init(id: String = Game.newID(), start: Position = .start, clock: ClockRule? = nil) {
@@ -256,8 +259,8 @@ extension Game: Codable {
         hints = max(0, try c.decodeIfPresent(Int.self, forKey: .hints) ?? 0)
         takenBack = max(0, try c.decodeIfPresent(Int.self, forKey: .takenBack) ?? 0)
         seed = try c.decodeIfPresent(UInt64.self, forKey: .seed) ?? 0
-        created = Date(timeIntervalSince1970: try c.decodeIfPresent(Double.self, forKey: .created) ?? 0)
-        changed = Date(timeIntervalSince1970: try c.decodeIfPresent(Double.self, forKey: .changed) ?? 0)
+        created = Self.whole(Date(timeIntervalSince1970: min(max(try c.decodeIfPresent(Double.self, forKey: .created) ?? 0, -1e11), 1e11)))
+        changed = Self.whole(Date(timeIntervalSince1970: min(max(try c.decodeIfPresent(Double.self, forKey: .changed) ?? 0, -1e11), 1e11)))
         settle(isAutomatic: false)
         if result == nil { result = try c.decodeIfPresent(Result.self, forKey: .result) }
         // A review can be made again, so a wrong one is only left out

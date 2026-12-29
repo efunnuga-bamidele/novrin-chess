@@ -164,7 +164,7 @@ import Testing
         let e = Engine(megabytes: 4)
         var g = Game()
         for m in "e2e4 e7e5 g1f3 b8c6".split(separator: " ") { g.play(Move(m)!) }
-        let found = Warning.check(g, Move("f3e5")!, engine: e, stop: Stop(), nodes: 20_000), w = try #require(found)
+        let found = Warning.check(g, Move("f3e5")!, engine: e, stop: Stop()), w = try #require(found)
         #expect(w.reason?.contains("knight on e5") == true)
         #expect(Warning.check(g, Move("f1c4")!, engine: e, stop: Stop(), nodes: 20_000) == nil)
     }
