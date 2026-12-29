@@ -1,3 +1,4 @@
+import PlainChess
 import Testing
 @testable import ChessCore
 
@@ -95,7 +96,7 @@ import Testing
         #expect(p.fen == "r3k3/8/8/8/8/8/8/4K2R w Kq - 100 9999")
     }
     @Test func reading() throws {
-        let p = try Position(fen: "r3k2r/1P6/8/b2pP3/8/2N3N1/8/R3K2R w KQkq d6 0 1")
+        let p = try Position(fen: "r3k2r/1P6/8/3pP3/8/2N3N1/8/R3K2R w KQkq d6 0 1")
         for (t, m) in [("O-O", "e1g1"), ("0-0-0", "e1c1"), ("o-o", "e1g1"), ("exd6", "e5d6"), ("ed6 e.p.", "e5d6"), ("exd6e.p.", "e5d6"), ("b8Q", "b7b8q"), ("bxa8=N", "b7a8n"), ("b7a8r", "b7a8r"), ("nce4", "c3e4"), ("Nge4!?", "g3e4"), ("Nc3-e4", "c3e4"), ("Kd1+", "e1d1")] {
             #expect(p.read(t) == .move(Move(m)!), "\(t) \(p.read(t))")
         }

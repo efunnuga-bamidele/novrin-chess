@@ -13,8 +13,10 @@ let package = Package(
             "ChessCore", .product(name: "NovrinKit", package: "novrin-kit"), .product(name: "NovrinUI", package: "novrin-kit"),
         ]),
         // Matches between levels and making puzzles. Not part of the app
-        .executableTarget(name: "ChessLab", dependencies: ["ChessCore"]),
-        .testTarget(name: "ChessCoreTests", dependencies: ["ChessCore"], swiftSettings: quick),
+        .executableTarget(name: "ChessLab", dependencies: ["ChessCore", "PlainChess"]),
+        // The rules a second time, to check the first. Not part of the app
+        .target(name: "PlainChess", swiftSettings: quick),
+        .testTarget(name: "ChessCoreTests", dependencies: ["ChessCore", "PlainChess"], swiftSettings: quick),
         .testTarget(name: "NovrinChessTests", dependencies: ["NovrinChess", "ChessCore"]),
     ],
     swiftLanguageModes: [.v6]

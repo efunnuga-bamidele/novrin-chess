@@ -1,23 +1,23 @@
 /// The rules a second time, for checking only. A plain list of 64 squares and nothing taken from the app's core: written from the rule book,
-/// slow and simple, so the same mistake is unlikely in both.
-struct PlainChess {
+/// slow and simple, so the same mistake is unlikely in both. The tests and the puzzle maker use it, the app does not.
+public struct PlainChess: Sendable {
     /// Upper case is white. A dot is empty. Square 0 is a8, as FEN is written.
     var squares = [UInt8](repeating: 46, count: 64)
-    var isWhite = true
+    public var isWhite = true
     /// White short, white long, black short, black long.
     var rights = [false, false, false, false]
     /// The square that was jumped over in the last move.
     var jumped = -1
 
-    struct Step: Hashable {
+    public struct Step: Hashable, Sendable {
         var from: Int, to: Int, becomes: UInt8 = 0
-        var text: String {
+        public var text: String {
             func n(_ s: Int) -> String { String(UnicodeScalar(UInt8(97 + s % 8))) + "\(8 - s / 8)" }
             return n(from) + n(to) + (becomes == 0 ? "" : String(UnicodeScalar(becomes | 32)))
         }
     }
 
-    init(_ fen: String) {
+    public init(_ fen: String) {
         let parts = fen.split(separator: " ")
         var n = 0
         for c in parts[0].utf8 where c != 47 { if (49...56).contains(c) { n += Int(c) - 48 } else { squares[n] = c; n += 1 } }
@@ -49,9 +49,9 @@ struct PlainChess {
         }
         return false
     }
-    func isCheck(_ white: Bool) -> Bool { isHit(squares.firstIndex(of: white ? 75 : 107)!, byWhite: !white) }
+    public func isCheck(_ white: Bool) -> Bool { isHit(squares.firstIndex(of: white ? 75 : 107)!, byWhite: !white) }
 
-    func played(_ m: Step) -> PlainChess {
+    public func played(_ m: Step) -> PlainChess {
         var p = self
         let piece = squares[m.from]
         p.squares[m.from] = 46
@@ -69,7 +69,7 @@ struct PlainChess {
         p.isWhite.toggle()
         return p
     }
-    var steps: [Step] {
+    public var steps: [Step] {
         var out: [Step] = []
         for s in 0..<64 where isOwn(squares[s], isWhite) {
             let r = s / 8, f = s % 8, kind = squares[s] | 32
@@ -115,9 +115,9 @@ struct PlainChess {
     // MARK: Mates, by trying everything
 
     /// Every move that mates in at most `n` moves whatever the other side does.
-    func mates(in n: Int) -> [Step] { steps.filter { played($0).isLost(in: n - 1) } }
+    public func mates(in n: Int) -> [Step] { steps.filter { played($0).isLost(in: n - 1) } }
     /// The side to move is mated, or will be in at most `n` further moves of the other side.
-    func isLost(in n: Int) -> Bool {
+    public func isLost(in n: Int) -> Bool {
         let all = steps
         if all.isEmpty { return isCheck(isWhite) }
         if n == 0 { return false }
@@ -127,11 +127,11 @@ struct PlainChess {
     // MARK: Material, by trying everything to a depth and then all captures
 
     private static func worth(_ p: UInt8) -> Int { [112: 100, 110: 300, 98: 300, 114: 500, 113: 900][Int(p | 32)] ?? 0 }
-    var material: Int { squares.reduce(0) { $0 + ($1 == 46 ? 0 : ($1 < 97) == isWhite ? Self.worth($1) : -Self.worth($1)) } }
+    public var material: Int { squares.reduce(0) { $0 + ($1 == 46 ? 0 : ($1 < 97) == isWhite ? Self.worth($1) : -Self.worth($1)) } }
     private static let mated = 100_000
 
     /// What the side to move can count on, for itself.
-    func value(_ depth: Int, _ low: Int, _ high: Int) -> Int {
+    public func value(_ depth: Int, _ low: Int, _ high: Int) -> Int {
         let isInCheck = isCheck(isWhite)
         var low = low, all = steps
         if all.isEmpty { return isInCheck ? -Self.mated - depth : 0 }
@@ -149,4 +149,7 @@ struct PlainChess {
         }
         return low
     }
+
+    /// Moves after which the side to move can count on at least `goal`, looking `depth` half moves ahead and at all captures after that.
+    public func winners(_ goal: Int, _ depth: Int) -> [Step] { steps.filter { -played($0).value(depth, -goal, -goal + 1) >= goal } }
 }

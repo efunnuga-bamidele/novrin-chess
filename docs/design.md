@@ -64,7 +64,7 @@ They are measured by matches of each level against the next (`ChessLab match`), 
 ### Hint, warning
 
 - **Hint**: a second of thinking at full strength, shown as an arrow and in words. Counted in the game.
-- **Warning** (off, can be switched on): before a move of a person is played, a short search compares it with the best. When it costs about two pawns or more, and the game was not
+- **Warning** (off, can be switched on): before a move of a person is played, a short search compares it with the best. When it lowers the chance to win as much as a *mistake* in the review, and the game was not
   already decided, the app asks "Look again?" and says what the other side could do, when that can be shown. The person decides. Nothing is asked when only one move is possible.
 
 ## Review
@@ -98,6 +98,7 @@ Each step says what to do and checks it by the rules.
 
 - Every game has a number of its own and a file of its own, `games/<number>.json`. The running game is one of them. It is saved after every move, take back, pause, and when the app is left.
   A finished game is the same file with a result, so there is no step in which it could disappear.
+- Wins against each level are counted from the games that are there, so there is no second count that could differ.
 - Starting a new game never deletes the old one: an unfinished game stays under Games and can be continued. Only the user deletes games, after a question, and they go to the Mac's Trash.
 - Moves that were taken back can be brought back until another move is played; they are saved too.
 - **Pause**: clocks and computer rest when the user pauses, goes to another page, or the window is closed or minimised. No game is lost on time while the board is not on the screen.
@@ -109,7 +110,7 @@ Each step says what to do and checks it by the rules.
 | File | Holds |
 |---|---|
 | `games/<number>.json` | one game: players, start, moves, clocks, result, tags, comments, review |
-| `progress.json` | puzzles solved, lessons done, results against each level, which game is on the board |
+| `progress.json` | puzzles solved, lessons done, which game is on the board |
 | `settings.json` | look, sound, help, last choices |
 
 Each has `version`. Saving writes a new file beside the old one, brings it to the disk, and swaps it.
